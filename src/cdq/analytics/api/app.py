@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +13,13 @@ from cdq.analytics.api.models import (
     ReportingJobDetails,
     ReportingJobSummary,
 )
+from cdq.common.logging_setup import setup_logging
 
+setup_logging()
 app = FastAPI()
+log = logging.getLogger(__name__)
+
+log.info("API starting up")
 
 
 @app.post(
