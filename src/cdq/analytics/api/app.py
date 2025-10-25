@@ -43,7 +43,7 @@ def list_reporting_jobs():
 
 
 @app.get(
-    "/reportingJob/{id}",
+    "/reportingJob/{job_id}",
     response_model=ReportingJobDetails,
 )
 def get_reporting_job_details(job_id: str):

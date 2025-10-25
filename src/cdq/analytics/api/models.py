@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Any, Dict, List
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ReportFormat(str, Enum):
@@ -23,14 +23,12 @@ class ReportId(str, Enum):
 
 class CreateReportingJobRequest(BaseModel):
     report_id: ReportId = Field(
-        default=ReportId.BUSINESS_PARTNER_REPORT,
         description="One of supported report identifiers",
     )
     title: str = Field(min_length=1, max_length=200, description="Title of the report")
     format: ReportFormat = Field(default=ReportFormat.XLSX, description="Output format")
     storage_id: str = Field(
         min_length=1,
-        max_length=50,
         description="ID of the storage to use",
         default="storage_one",
     )
@@ -48,6 +46,13 @@ class CreateReportingJobRequest(BaseModel):
             ]
         },
     }
+
+    @field_validator("report_id", mode="before")
+    @classmethod
+    def normalize_report_id(cls, v):
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
 
 
 class CreateReportingJobResponse(BaseModel):
