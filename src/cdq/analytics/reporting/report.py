@@ -54,6 +54,11 @@ class Report(metaclass=ReportMeta):
         self.data.to_excel(filepath, index=False)
         return FileInfo(filepath)
 
+    def to_csv(self, filepath: os.PathLike):
+        self._ensure_processed()
+        self.data.to_csv(filepath, index=False)
+        return FileInfo(filepath)
+
     def execute_hooks(self, hook_name):
         """
         Execute all methods registered for the given hook in order.

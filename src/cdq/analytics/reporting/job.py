@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from .main import client, request
+from .client import client, request
 
 REPORTING_JOB_PARAMS = {
     "report_id": None,
