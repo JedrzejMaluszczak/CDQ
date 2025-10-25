@@ -32,6 +32,7 @@ class ResultContext:
 
     def teardown(self):
         import shutil
+
         shutil.rmtree(self.workdir, ignore_errors=False)
 
     def inspect(self):
@@ -43,15 +44,22 @@ class ResultContext:
         ## Convert PyArrow FileInfo objects to dictionaries
         result = []
         for file_info in file_infos:
-            result.append({
-                "path": file_info.path,
-                "type": file_info.type.name.lower() if file_info.type else "unknown",
-                "size": file_info.size if file_info.size is not None else 0,
-                "mtime": file_info.mtime.isoformat() if file_info.mtime else None
-            })
+            result.append(
+                {
+                    "path": file_info.path,
+                    "type": (
+                        file_info.type.name.lower() if file_info.type else "unknown"
+                    ),
+                    "size": file_info.size if file_info.size is not None else 0,
+                    "mtime": file_info.mtime.isoformat() if file_info.mtime else None,
+                }
+            )
 
         return result
+
+
 # NOTE: what about other file systems (e.g. S3)?
+
 
 @dataclass
 class HandledResponse:
