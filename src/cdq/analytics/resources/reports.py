@@ -32,6 +32,6 @@ business_partner_report = ReportInfo(
     id="business_partner_report",
     schema=ClassProxy("cdq.analytics.reporting.models.BusinessPartnerSchema"),
     source=ClassProxy("cdq.data_processing.BusinessPartners"),
-    handler=ClassProxy("cdq.analytics.reporting.handlers.FileSystemHandler"),
+    handler=ClassProxy("cdq.analytics.reporting.handlers.S3Handler"),
     report=ClassProxy("cdq.analytics.reporting.BusinessPartnerReport"),
 )

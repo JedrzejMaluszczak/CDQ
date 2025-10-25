@@ -30,3 +30,24 @@ class Property(abc.ABC):
 
 class MongoUrl(Property):
     key = "mongo.url"
+
+
+class S3Bucket(Property):
+    key = "s3.bucket"
+
+
+class S3Endpoint(Property):
+    key = "s3.endpoint"
+
+
+class S3AccessKey(Property):
+    key = "s3.access_key"
+
+
+class S3SecretKey(Property):
+    key = "s3.secret_key"
+
+
+class S3UseSSL(Property):
+    key = "s3.use_ssl"
+    astype = bool
