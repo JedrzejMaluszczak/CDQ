@@ -66,6 +66,7 @@ class MongoParquetTransfer(DataTransfer):
         # FIXME: there goes the memory
         data = pa.RecordBatch.from_pylist(list(self.source.read()), schema=schema_)
         basedir = self.context.workdir / name
+        basedir.mkdir(parents=True, exist_ok=True)
         ds.write_dataset(
             data, base_dir=basedir.as_posix(), schema=schema_, format="parquet"
         )

@@ -3,7 +3,7 @@ from .response import HandledResponse, ResultContext
 
 
 class ReportingClient:
-    def handle_standard_report(self, request):
+    def handle_standard_report(self, request: ReportRequest):
         handler = request.info.handler.cls()
         return handler.handle(request)
 
