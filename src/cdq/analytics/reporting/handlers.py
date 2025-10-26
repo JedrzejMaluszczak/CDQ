@@ -45,8 +45,9 @@ class Handler(ABC):
             resp.set_running()
 
             # Transfer and process data
-            dataset = cls._transfer_data(source, schema, ctx, batch_size=100)
-            files = cls._process_batches(request, dataset, schema, ctx, batch_size=100)
+            batch_size=int(os.getenv("CDQ__BATCH__SIZE"))
+            dataset = cls._transfer_data(source, schema, ctx, batch_size=batch_size)
+            files = cls._process_batches(request, dataset, schema, ctx, batch_size=batch_size)
 
             if not files:
                 logger.warning("No report files were generated")
@@ -86,7 +87,7 @@ class Handler(ABC):
 
     @classmethod
     def _transfer_data(
-            cls, source, schema: any, ctx: ResultContext, batch_size: int = 10
+            cls, source, schema: any, ctx: ResultContext, batch_size: int,
     ):
         """Transfer data from source to dataset format."""
         with MongoParquetTransfer(source=source, schema=schema, context=ctx) as transfer:

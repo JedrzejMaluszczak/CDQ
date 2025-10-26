@@ -7,6 +7,7 @@ import pyarrow.parquet as pq
 
 from cdq.dto import Schema
 from cdq.infra.mongodb import mongoclient
+from cdq.configuration.properties import ParquetFilename
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,14 @@ class MongoDataSource(DataSource):
     aggregation_pipeline = None
 
     def __init__(self, database, storage, schema):
+        # Validate parameters
+        if not database or not isinstance(database, str):
+            raise ValueError("database must be a non-empty string")
+        if not storage or not isinstance(storage, str):
+            raise ValueError("storage must be a non-empty string")
+        if not schema or not isinstance(schema, Schema):
+            raise ValueError("schema must be a Schema instance")
+
         self.database = database
         self.storage = storage
         self.schema = schema
@@ -31,6 +40,10 @@ class MongoDataSource(DataSource):
         """
         Read data from MongoDB in batches to avoid loading everything into memory.
         """
+
+        if not isinstance(batch_size, int) or batch_size <= 0:
+            raise ValueError("batch_size must be a positive integer")
+
         with mongoclient() as mongo:
             db = mongo.get_database(self.database)
             collection = db.get_collection(self.storage)
@@ -46,18 +59,18 @@ class MongoDataSource(DataSource):
             elif self.projection:
                 pipeline.append({"$project": self.projection})
 
-            cursor = collection.aggregate(pipeline, batchSize=batch_size)
+        cursor = collection.aggregate(pipeline, batchSize=batch_size)
 
-            batch = []
-            for document in cursor:
-                batch.append(document)
-                if len(batch) >= batch_size:
-                    yield batch
-                    batch = []
-
-            # Yield remaining documents if any
-            if batch:
+        batch = []
+        for document in cursor:
+            batch.append(document)
+            if len(batch) >= batch_size:
                 yield batch
+                batch = []
+
+        # Yield remaining documents if any
+        if batch:
+            yield batch
 
 
 class BusinessPartners(MongoDataSource):
@@ -83,19 +96,30 @@ class BusinessPartnersByCountry(MongoDataSource):
         )
 
 
-# NOTE: would like to use context type annotation
-# but there's potential problem with that currently
-class DataTransfer:
+class DataTransfer(ABC):
     def __init__(self, source: DataSource, schema: Schema, context):
+        # Validate parameters
+        if not isinstance(source, DataSource):
+            raise ValueError("source must be a DataSource instance")
+        if not schema or not isinstance(schema, Schema):
+            raise ValueError("schema must be a Schema instance")
+        if not hasattr(context, "workdir"):
+            raise ValueError("context must have 'workdir' attribute")
+
         self.source = source
         self.schema = schema
         self.context = context
 
+    @abstractmethod
     def to_dataset(self, batch_size: int, name: str):
         raise NotImplementedError
 
 
 class MongoParquetTransfer(DataTransfer):
+    def __init__(self, source: DataSource, schema: Schema, context):
+        super().__init__(source, schema, context)
+        self.parquet_filename = ParquetFilename()
+
     def __enter__(self):
         return self
 
@@ -105,11 +129,16 @@ class MongoParquetTransfer(DataTransfer):
         return False
 
     def to_dataset(self, batch_size: int, name: str):
+        if not isinstance(batch_size, int) or batch_size <= 0:
+            raise ValueError("batch_size must be a positive integer")
+        if not name or not isinstance(name, str):
+            raise ValueError("name must be a non-empty string")
+
         schema_ = self.schema.as_arrow()
         basedir = self.context.workdir / name
         basedir.mkdir(parents=True, exist_ok=True)
 
-        output_file = basedir / "data.parquet"
+        output_file = basedir / self.parquet_filename
 
         with pq.ParquetWriter(output_file.as_posix(), schema=schema_) as writer:
             for batch in self.source.read(batch_size):
