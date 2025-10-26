@@ -1,1 +1,1 @@
-from .business_partner import BusinessPartnerSchema
+from .business_partner import BusinessPartnerSchema, CountByCountrySchema

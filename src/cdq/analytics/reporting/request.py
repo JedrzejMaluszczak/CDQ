@@ -38,4 +38,6 @@ def request(**kwargs):
     handler_type = kwargs.get("handler_type", "local")
     s3_bucket = kwargs.get("s3_bucket")
 
-    return ReportRequest(info, title, format, storage_id, handler_type=handler_type, s3_bucket=s3_bucket)
+    return ReportRequest(
+        info, title, format, storage_id, handler_type=handler_type, s3_bucket=s3_bucket
+    )

@@ -32,6 +32,18 @@ business_partner_report = ReportInfo(
     id="business_partner_report",
     schema=ClassProxy("cdq.analytics.reporting.models.BusinessPartnerSchema"),
     source=ClassProxy("cdq.data_processing.BusinessPartners"),
-    handler=ClassProxy("cdq.analytics.reporting.handlers.S3Handler"),
+    handler=ClassProxy(
+        "cdq.analytics.reporting.handlers.S3Handler"
+    ),  # TODO make it configurable
     report=ClassProxy("cdq.analytics.reporting.BusinessPartnerReport"),
+)
+
+business_partners_count_by_country_report = ReportInfo(
+    id="business_partners_count_by_country",
+    schema=ClassProxy("cdq.analytics.reporting.models.CountByCountrySchema"),
+    source=ClassProxy("cdq.data_processing.BusinessPartnersByCountry"),
+    handler=ClassProxy("cdq.analytics.reporting.handlers.S3Handler"),
+    report=ClassProxy(
+        "cdq.analytics.reporting.BusinessPartnersCountByCountryReport"
+    ),
 )
