@@ -1,3 +1,6 @@
+from abc import ABC, abstractmethod
+from typing import Any
+
 import pyarrow as pa
 import pyarrow.dataset as ds
 
@@ -5,12 +8,15 @@ from cdq.dto import Schema
 from cdq.infra.mongodb import mongoclient
 
 
-class DataSource:
+class DataSource(ABC):
+    @abstractmethod
     def read(self):
-        raise NotImplementedError
+        pass
 
 
 class MongoDataSource(DataSource):
+    aggregation_pipeline = None
+
     def __init__(self, database, storage, schema):
         self.database = database
         self.storage = storage
@@ -22,20 +28,41 @@ class MongoDataSource(DataSource):
         with mongoclient() as mongo:
             db = mongo.get_database(self.database)
             collection = db.get_collection(self.storage)
-            # NOTE: works for simple pipelines, but what
-            # if we'd require an unwind stage?
+
             pipeline = []
+
             if self.match:
                 pipeline.insert(0, {"$match": self.match})
-            if self.projection:
+
+            # Use class attribute if defined, otherwise projection
+            if self.aggregation_pipeline:
+                pipeline.extend(self.aggregation_pipeline)
+            elif self.projection:
                 pipeline.append({"$project": self.projection})
+
             return collection.aggregate(pipeline)
 
 
 class BusinessPartners(MongoDataSource):
     def __init__(self, storage, schema):
         super().__init__(
-            database="BUSINESS_PARTNER_STORAGE", storage=storage, schema=schema
+            database="BUSINESS_PARTNER_STORAGE",
+            storage=storage,
+            schema=schema,
+        )
+
+
+class BusinessPartnersByCountry(MongoDataSource):
+    aggregation_pipeline = [
+        {"$group": {"_id": "$address.country", "count": {"$sum": 1}}},
+        {"$project": {"country": "$_id", "count": 1}},
+    ]
+
+    def __init__(self, storage, schema):
+        super().__init__(
+            database="BUSINESS_PARTNER_STORAGE",
+            storage=storage,
+            schema=schema,
         )
 
 
