@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional, Literal
 from uuid import uuid4
 
@@ -9,11 +9,31 @@ from cdq.analytics.resources import ResourceInfo, ResourceLookup
 class ReportRequest:
     info: ResourceInfo
     title: str
-    format: str
+    format: Literal["xlsx", "csv"]
     storage_id: str
     job_id: Optional[str] = None
-    handler_type: Literal["local", "s3"] = "local"
+    filesystem: Literal["local", "s3"] = "local"
     s3_bucket: Optional[str] = None
+
+    def __post_init__(self):
+
+        if not self.title or not self.title.strip():
+            raise ValueError("title cannot be empty or whitespace only")
+
+        if len(self.title) > 200:
+            raise ValueError("title must be 200 characters or less")
+
+        if not self.storage_id or not self.storage_id.strip():
+            raise ValueError("storage_id cannot be empty")
+
+        valid_formats = ["xlsx", "csv"]
+        if self.format not in valid_formats:
+            raise ValueError(
+                f"format must be one of {valid_formats}, got '{self.format}'"
+            )
+
+        # Normalize title (strip whitespace)
+        self.title = self.title.strip()
 
     @property
     def context_path(self):
@@ -22,22 +42,25 @@ class ReportRequest:
         return f"{self.storage_id}/{self.job_id}"
 
 
-def request(**kwargs):
-    report_id = kwargs.get("report_id")
+def request(
+        report_id: str,
+        storage_id: str,
+        title: str = "Report",
+        format: Literal["xlsx", "csv"] = "xlsx",
+        filesystem: Literal["local", "s3"] = "local",
+        s3_bucket: Optional[str] = None,
+        job_id: Optional[str] = None,
+):
     if not report_id:
         raise ValueError("no `report_id` provided")
     info = ResourceLookup.getinfo(report_id)
-    if not info:
-        raise ValueError("invaid `report_id` provided")
-    title = kwargs.get("title", "Report")
-    format = kwargs.get("format", "xlsx")
-    storage_id = kwargs.get("storage_id")
-    if not storage_id:
-        raise ValueError("`storage_id` not provided")
-
-    handler_type = kwargs.get("handler_type", "local")
-    s3_bucket = kwargs.get("s3_bucket")
 
     return ReportRequest(
-        info, title, format, storage_id, handler_type=handler_type, s3_bucket=s3_bucket
+        info=info,
+        title=title,
+        format=format,
+        storage_id=storage_id,
+        filesystem=filesystem,
+        s3_bucket=s3_bucket,
+        job_id=job_id,
     )
