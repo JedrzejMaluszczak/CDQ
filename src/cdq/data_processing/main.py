@@ -3,6 +3,7 @@ from typing import Any
 
 import pyarrow as pa
 import pyarrow.dataset as ds
+import pyarrow.parquet as pq
 
 from cdq.dto import Schema
 from cdq.infra.mongodb import mongoclient
@@ -10,7 +11,7 @@ from cdq.infra.mongodb import mongoclient
 
 class DataSource(ABC):
     @abstractmethod
-    def read(self):
+    def read(self, batch_size: int):
         pass
 
 
@@ -24,7 +25,11 @@ class MongoDataSource(DataSource):
         self.match = {}
         self.projection = self.schema.project()
 
-    def read(self):
+
+    def read(self, batch_size: int):
+        """
+        Read data from MongoDB in batches to avoid loading everything into memory.
+        """
         with mongoclient() as mongo:
             db = mongo.get_database(self.database)
             collection = db.get_collection(self.storage)
@@ -40,7 +45,18 @@ class MongoDataSource(DataSource):
             elif self.projection:
                 pipeline.append({"$project": self.projection})
 
-            return collection.aggregate(pipeline)
+            cursor = collection.aggregate(pipeline, batchSize=batch_size)
+            
+            batch = []
+            for document in cursor:
+                batch.append(document)
+                if len(batch) >= batch_size:
+                    yield batch
+                    batch = []
+            
+            # Yield remaining documents if any
+            if batch:
+                yield batch
 
 
 class BusinessPartners(MongoDataSource):
@@ -90,11 +106,14 @@ class MongoParquetTransfer(DataTransfer):
 
     def to_dataset(self, batch_size: int, name: str):
         schema_ = self.schema.as_arrow()
-        # FIXME: there goes the memory
-        data = pa.RecordBatch.from_pylist(list(self.source.read()), schema=schema_)
         basedir = self.context.workdir / name
         basedir.mkdir(parents=True, exist_ok=True)
-        ds.write_dataset(
-            data, base_dir=basedir.as_posix(), schema=schema_, format="parquet"
-        )
+        
+        output_file = basedir / "data.parquet"
+        
+        with pq.ParquetWriter(output_file.as_posix(), schema=schema_) as writer:
+            for batch in self.source.read(batch_size):
+                record_batch = pa.RecordBatch.from_pylist(batch, schema=schema_)
+                writer.write_batch(record_batch)
+        
         return ds.dataset(basedir.as_posix())
