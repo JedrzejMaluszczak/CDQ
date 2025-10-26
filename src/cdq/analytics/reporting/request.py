@@ -12,7 +12,6 @@ class ReportRequest:
     format: Literal["xlsx", "csv"]
     storage_id: str
     job_id: Optional[str] = None
-    filesystem: Literal["local", "s3"] = "local"
     s3_bucket: Optional[str] = None
 
     def __post_init__(self):
@@ -47,7 +46,6 @@ def request(
     storage_id: str,
     title: str = "Report",
     format: Literal["xlsx", "csv"] = "xlsx",
-    filesystem: Literal["local", "s3"] = "local",
     s3_bucket: Optional[str] = None,
     job_id: Optional[str] = None,
 ):
@@ -60,7 +58,6 @@ def request(
         title=title,
         format=format,
         storage_id=storage_id,
-        filesystem=filesystem,
         s3_bucket=s3_bucket,
         job_id=job_id,
     )

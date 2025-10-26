@@ -32,7 +32,6 @@ class CreateReportingJobRequest(BaseModel):
         description="ID of the storage to use",
         default="storage_one",
     )
-    filesystem: Literal["local", "s3"] = "local"
 
     model_config = {
         "str_strip_whitespace": True,

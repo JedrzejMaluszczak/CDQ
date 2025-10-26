@@ -10,7 +10,9 @@ from cdq.data_processing import MongoParquetTransfer
 
 from .request import ReportRequest
 from .response import HandledResponse, ResultContext
+from .settings import Settings
 from ..api.models import ReportFormat
+from ...configuration.properties import ReportingBatchSize
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +47,7 @@ class Handler(ABC):
             resp.set_running()
 
             # Transfer and process data
-            batch_size = int(os.getenv("CDQ__BATCH__SIZE"))
+            batch_size = Settings.batch_size
             dataset = cls._transfer_data(source, schema, ctx, batch_size=batch_size)
             files = cls._process_batches(
                 request, dataset, schema, ctx, batch_size=batch_size

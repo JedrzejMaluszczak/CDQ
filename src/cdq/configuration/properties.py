@@ -52,3 +52,12 @@ class S3UseSSL(Property):
     key = "s3.use_ssl"
     astype = bool
 
+class ReportingFilesystemType(Property):
+    key = "reporting.filesystem"
+    default = "local"  # "local" or "s3"
+
+class ReportingBatchSize(Property):
+    key = "reporting.batch_size"
+
+    def __init__(self):
+        super().__init__(astype=int, default=100)

@@ -1,5 +1,7 @@
 from .handlers import LocalFileHandler, S3Handler
 from .request import ReportRequest, request
+from .response import HandledResponse, ResultContext
+from .settings import Settings
 
 _handlers = {
     "local": LocalFileHandler,
@@ -8,7 +10,11 @@ _handlers = {
 }
 class ReportingClient:
     def handle_standard_report(self, request: ReportRequest):
-        handler = _handlers.get(request.filesystem)
+        handler = _handlers.get(Settings.filesystem)
+
+        if not handler:
+            raise ValueError(f"Unknown filesystem from config: {Settings.filesystem}")
+
         return handler.handle(request)
 
     def submit(self, request: ReportRequest):
