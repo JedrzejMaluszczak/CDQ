@@ -1,5 +1,5 @@
+import logging
 from abc import ABC, abstractmethod
-from typing import Any
 
 import pyarrow as pa
 import pyarrow.dataset as ds
@@ -7,6 +7,8 @@ import pyarrow.parquet as pq
 
 from cdq.dto import Schema
 from cdq.infra.mongodb import mongoclient
+
+logger = logging.getLogger(__name__)
 
 
 class DataSource(ABC):
@@ -24,7 +26,6 @@ class MongoDataSource(DataSource):
         self.schema = schema
         self.match = {}
         self.projection = self.schema.project()
-
 
     def read(self, batch_size: int):
         """
@@ -46,14 +47,14 @@ class MongoDataSource(DataSource):
                 pipeline.append({"$project": self.projection})
 
             cursor = collection.aggregate(pipeline, batchSize=batch_size)
-            
+
             batch = []
             for document in cursor:
                 batch.append(document)
                 if len(batch) >= batch_size:
                     yield batch
                     batch = []
-            
+
             # Yield remaining documents if any
             if batch:
                 yield batch
@@ -95,25 +96,24 @@ class DataTransfer:
 
 
 class MongoParquetTransfer(DataTransfer):
-    # TODO: as filesystem access is required at some stage,
-    # maybe it would be a good idea to use the transfer object like this
-    """
-    with MongoParquetTransfer(source=source, schema=schema, context=context) as transfer:
-        ds = transfer.to_dataset(batch_size=10_000, name='businesspartners')
-        ...
+    def __enter__(self):
+        return self
 
-    """
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type:
+            logger.error(f"MongoParquetTransfer error: {exc_val}")
+        return False
 
     def to_dataset(self, batch_size: int, name: str):
         schema_ = self.schema.as_arrow()
         basedir = self.context.workdir / name
         basedir.mkdir(parents=True, exist_ok=True)
-        
+
         output_file = basedir / "data.parquet"
-        
+
         with pq.ParquetWriter(output_file.as_posix(), schema=schema_) as writer:
             for batch in self.source.read(batch_size):
                 record_batch = pa.RecordBatch.from_pylist(batch, schema=schema_)
                 writer.write_batch(record_batch)
-        
+
         return ds.dataset(basedir.as_posix())
