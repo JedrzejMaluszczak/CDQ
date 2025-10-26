@@ -43,13 +43,13 @@ class ReportRequest:
 
 
 def request(
-        report_id: str,
-        storage_id: str,
-        title: str = "Report",
-        format: Literal["xlsx", "csv"] = "xlsx",
-        filesystem: Literal["local", "s3"] = "local",
-        s3_bucket: Optional[str] = None,
-        job_id: Optional[str] = None,
+    report_id: str,
+    storage_id: str,
+    title: str = "Report",
+    format: Literal["xlsx", "csv"] = "xlsx",
+    filesystem: Literal["local", "s3"] = "local",
+    s3_bucket: Optional[str] = None,
+    job_id: Optional[str] = None,
 ):
     if not report_id:
         raise ValueError("no `report_id` provided")

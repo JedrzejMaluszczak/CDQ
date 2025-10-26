@@ -52,7 +52,3 @@ class S3UseSSL(Property):
     key = "s3.use_ssl"
     astype = bool
 
-
-class ParquetFilename(Property):
-    key = "data_processing.parquet_filename"
-    default = "data.parquet"

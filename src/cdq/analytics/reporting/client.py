@@ -1,10 +1,14 @@
+from .handlers import LocalFileHandler, S3Handler
 from .request import ReportRequest, request
-from .response import HandledResponse, ResultContext
 
+_handlers = {
+    "local": LocalFileHandler,
+    "s3": S3Handler,
 
+}
 class ReportingClient:
     def handle_standard_report(self, request: ReportRequest):
-        handler = request.info.handler.cls()
+        handler = _handlers.get(request.filesystem)
         return handler.handle(request)
 
     def submit(self, request: ReportRequest):

@@ -45,9 +45,11 @@ class Handler(ABC):
             resp.set_running()
 
             # Transfer and process data
-            batch_size=int(os.getenv("CDQ__BATCH__SIZE"))
+            batch_size = int(os.getenv("CDQ__BATCH__SIZE"))
             dataset = cls._transfer_data(source, schema, ctx, batch_size=batch_size)
-            files = cls._process_batches(request, dataset, schema, ctx, batch_size=batch_size)
+            files = cls._process_batches(
+                request, dataset, schema, ctx, batch_size=batch_size
+            )
 
             if not files:
                 logger.warning("No report files were generated")
@@ -65,7 +67,7 @@ class Handler(ABC):
 
     @classmethod
     def _generate_filename(
-            cls, title: str, index: int, format: str, max_length: int = 200
+        cls, title: str, index: int, format: str, max_length: int = 200
     ) -> str:
         """Generate a safe filename with index."""
         safe_title = "".join(
@@ -87,16 +89,28 @@ class Handler(ABC):
 
     @classmethod
     def _transfer_data(
-            cls, source, schema: any, ctx: ResultContext, batch_size: int,
+        cls,
+        source,
+        schema: any,
+        ctx: ResultContext,
+        batch_size: int,
     ):
         """Transfer data from source to dataset format."""
-        with MongoParquetTransfer(source=source, schema=schema, context=ctx) as transfer:
-            dataset = transfer.to_dataset(batch_size=batch_size, name="business_partners")
+        with MongoParquetTransfer(
+            source=source, schema=schema, context=ctx
+        ) as transfer:
+            dataset = transfer.to_dataset(
+                batch_size=batch_size, name="business_partners"
+            )
         return dataset
 
     @classmethod
     def _generate_report_file(
-            cls, report, request: ReportRequest, index: int, ctx: ResultContext,
+        cls,
+        report,
+        request: ReportRequest,
+        index: int,
+        ctx: ResultContext,
     ) -> Path:
         """
         Generate a report file in the requested format.
@@ -126,12 +140,12 @@ class Handler(ABC):
 
     @classmethod
     def _process_batches(
-            cls,
-            request: ReportRequest,
-            dataset,
-            schema,
-            ctx: ResultContext,
-            batch_size: int = 1,
+        cls,
+        request: ReportRequest,
+        dataset,
+        schema,
+        ctx: ResultContext,
+        batch_size: int = 1,
     ) -> list[Path]:
         """
         Process data batches and generate report files.
@@ -163,11 +177,11 @@ class Handler(ABC):
 
     @classmethod
     def _handle_error(
-            cls,
-            e: Exception,
-            request: ReportRequest,
-            ctx: ResultContext = None,
-            resp: HandledResponse = None,
+        cls,
+        e: Exception,
+        request: ReportRequest,
+        ctx: ResultContext = None,
+        resp: HandledResponse = None,
     ) -> HandledResponse:
         """Handle errors during processing."""
         logger.error(f"Error during report generation: {e}", exc_info=True)
@@ -185,10 +199,10 @@ class Handler(ABC):
     @classmethod
     @abstractmethod
     def _archive_files(
-            cls,
-            files: list[Path],
-            request: ReportRequest,
-            ctx: ResultContext,
+        cls,
+        files: list[Path],
+        request: ReportRequest,
+        ctx: ResultContext,
     ) -> Path:
         """
         Archive the generated files.
@@ -216,7 +230,7 @@ class LocalFileHandler(Handler):
 
     @classmethod
     def _archive_files(
-            cls, files: list[Path], request: ReportRequest, ctx: ResultContext
+        cls, files: list[Path], request: ReportRequest, ctx: ResultContext
     ) -> Path:
         """Archive files using ZIP format to local filesystem."""
         if not files:
@@ -238,7 +252,7 @@ class S3Handler(Handler):
 
     @classmethod
     def _archive_files(
-            cls, files: list[Path], request: ReportRequest, ctx: ResultContext
+        cls, files: list[Path], request: ReportRequest, ctx: ResultContext
     ) -> str:
         """
         Upload report files to S3 or MinIO.

@@ -7,7 +7,6 @@ import pyarrow.parquet as pq
 
 from cdq.dto import Schema
 from cdq.infra.mongodb import mongoclient
-from cdq.configuration.properties import ParquetFilename
 
 logger = logging.getLogger(__name__)
 
@@ -59,14 +58,14 @@ class MongoDataSource(DataSource):
             elif self.projection:
                 pipeline.append({"$project": self.projection})
 
-        cursor = collection.aggregate(pipeline, batchSize=batch_size)
+            cursor = collection.aggregate(pipeline, batchSize=batch_size)
 
-        batch = []
-        for document in cursor:
-            batch.append(document)
-            if len(batch) >= batch_size:
-                yield batch
-                batch = []
+            batch = []
+            for document in cursor:
+                batch.append(document)
+                if len(batch) >= batch_size:
+                    yield batch
+                    batch = []
 
         # Yield remaining documents if any
         if batch:
@@ -118,7 +117,6 @@ class DataTransfer(ABC):
 class MongoParquetTransfer(DataTransfer):
     def __init__(self, source: DataSource, schema: Schema, context):
         super().__init__(source, schema, context)
-        self.parquet_filename = ParquetFilename()
 
     def __enter__(self):
         return self
@@ -138,7 +136,7 @@ class MongoParquetTransfer(DataTransfer):
         basedir = self.context.workdir / name
         basedir.mkdir(parents=True, exist_ok=True)
 
-        output_file = basedir / self.parquet_filename
+        output_file = basedir / "data.parquet"
 
         with pq.ParquetWriter(output_file.as_posix(), schema=schema_) as writer:
             for batch in self.source.read(batch_size):
