@@ -13,6 +13,7 @@ from cdq.analytics.api.models import (
     ReportingJobDetails,
     ReportingJobSummary,
 )
+from cdq.analytics.reporting.settings import Settings
 from cdq.common.logging_setup import setup_logging
 
 setup_logging()
@@ -93,6 +94,8 @@ def download_report(job_id: str):
     if status_code != 200:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=details)
 
+    if Settings.filesystem != "local":
+        raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Only local filesystem is supported",)
     job_data = details["job"]["details"]
 
     if job_data["status"] != "FINISHED":

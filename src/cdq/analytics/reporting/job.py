@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from . import request
 from .client import client
 
 REPORTING_JOB_PARAMS = {

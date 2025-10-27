@@ -3,3 +3,4 @@
 **egg-info**
 uv.lock
 .idea/
+.DS_Store
