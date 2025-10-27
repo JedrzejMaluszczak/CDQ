@@ -1,1 +1,6 @@
-from .main import BusinessPartners, MongoDataSource, MongoParquetTransfer
+from .main import (
+    BusinessPartners,
+    BusinessPartnersByCountry,
+    MongoDataSource,
+    MongoParquetTransfer,
+)

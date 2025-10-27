@@ -24,14 +24,22 @@ class ClassProxy:
 class ReportInfo(ResourceInfo):
     schema: ClassProxy
     source: ClassProxy
-    handler: ClassProxy
     report: ClassProxy
 
 
-business_partner_report = ReportInfo(
-    id="business_partner_report",
-    schema=ClassProxy("cdq.analytics.reporting.models.BusinessPartnerSchema"),
-    source=ClassProxy("cdq.data_processing.BusinessPartners"),
-    handler=ClassProxy("cdq.analytics.reporting.handlers.DefaultHandler"),
-    report=ClassProxy("cdq.analytics.reporting.BusinessPartnerReport"),
-)
+reports = {
+    "business_partner_report": ReportInfo(
+        id="business_partner_report",
+        schema=ClassProxy("cdq.analytics.reporting.models.BusinessPartnerSchema"),
+        source=ClassProxy("cdq.data_processing.BusinessPartners"),
+        report=ClassProxy("cdq.analytics.reporting.BusinessPartnerReport"),
+    ),
+    "business_partners_count_by_country": ReportInfo(
+        id="business_partners_count_by_country",
+        schema=ClassProxy("cdq.analytics.reporting.models.CountByCountrySchema"),
+        source=ClassProxy("cdq.data_processing.BusinessPartnersByCountry"),
+        report=ClassProxy(
+            "cdq.analytics.reporting.BusinessPartnersCountByCountryReport"
+        ),
+    ),
+}

@@ -13,6 +13,7 @@ def run_job(job_params):
     resp = job.execute()
     with lock:
         xcom.update({job.jobid: resp.to_dict()})
+    return job.jobid
 
 
 def trigger_reporting_job(params):

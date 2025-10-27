@@ -1,3 +1,4 @@
+import logging
 import os
 from collections import defaultdict
 from functools import wraps
@@ -5,6 +6,8 @@ from functools import wraps
 import pandas as pd
 
 from cdq.dto import FileInfo, Schema
+
+logger = logging.getLogger(__name__)
 
 
 class ReportMeta(type):
@@ -54,6 +57,11 @@ class Report(metaclass=ReportMeta):
         self.data.to_excel(filepath, index=False)
         return FileInfo(filepath)
 
+    def to_csv(self, filepath: os.PathLike):
+        self._ensure_processed()
+        self.data.to_csv(filepath, index=False)
+        return FileInfo(filepath)
+
     def execute_hooks(self, hook_name):
         """
         Execute all methods registered for the given hook in order.
@@ -70,29 +78,65 @@ class Report(metaclass=ReportMeta):
         self.execute_hooks("after_transform")
 
 
-# # Example usage
-# class MyReport(Report):
-#     @execute('before_transform')
-#     def prep_data(self):
-#         print("Preparing data")
-#
-#     @execute('on_transform')
-#     def transform_step1(self):
-#         print("Transform step 1")
-#
-#     @execute('on_transform')
-#     def transform_step2(self):
-#         print("Transform step 2")
-#
-#     @execute('after_transform')
-#     def finalize(self):
-#         print("Finalizing report")
-#
-#     @execute('before_transform')
-#     def validate_input(self):
-#         print("Validating input")
-#
-
-
 class BusinessPartnerReport(Report):
-    pass
+
+    @execute("before_transform")
+    def validate_country_codes(self):
+        invalid = self.data[~self.data["country"].isin(["PL", "DE", "CH"])]
+        if len(invalid) > 0:
+            logger.warning(f"Invalid country codes found: {invalid}")
+
+    @execute("on_transform")
+    def validate_vat_compliance(self):
+        """Validate that VAT number prefix matches country code."""
+
+        def check_vat_compliance(row):
+            country = row["country"]
+            vat = row["vat_number"]
+
+            if pd.isna(vat) or vat == "":
+                return "MISSING"
+
+            # Extract first 2 characters from VAT (country code)
+            vat_prefix = vat[:2]
+
+            if vat_prefix == country:
+                return "VALID"
+            else:
+                return f"MISMATCH ({vat_prefix} vs {country})"
+
+        self.data["vat_compliance"] = self.data.apply(check_vat_compliance, axis=1)
+
+    @execute("after_transform")
+    def sort_by_country(self):
+        self.data = self.data.sort_values("country")
+
+
+class BusinessPartnersCountByCountryReport(Report):
+
+    @execute("before_transform")
+    def validate_country_data(self):
+        """Validate that country column exists and is not null."""
+        if "country" not in self.data.columns:
+            raise ValueError("Country column missing")
+
+        null_countries = self.data[self.data["country"].isnull()]
+        if len(null_countries) > 0:
+            logger.warning(f"Found {len(null_countries)} records with null country")
+
+    @execute("on_transform")
+    def add_country_full_name(self):
+        """Add human-readable country names."""
+        country_map = {"PL": "Poland", "DE": "Germany", "CH": "Switzerland"}
+        self.data["country_name"] = self.data["country"].map(country_map)
+
+    @execute("on_transform")
+    def calculate_percentage(self):
+        """Add percentage distribution column."""
+        total = self.data["count"].sum()
+        self.data["percentage"] = (self.data["count"] / total * 100).round(2)
+
+    @execute("after_transform")
+    def sort_results(self):
+        """Sort by count descending."""
+        self.data = self.data.sort_values("count", ascending=False)
