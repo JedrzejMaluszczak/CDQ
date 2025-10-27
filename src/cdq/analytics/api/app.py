@@ -61,7 +61,9 @@ def get_reporting_job_details(job_id: str):
 
     raw_job = details.get("job", {})
     raw_details = raw_job.get("details", {})
-    context_list = (raw_details.get("context") or {}).get("content") or []
+    context_list = [
+        str(x) for x in (raw_details.get("context") or {}).get("content") or []
+    ]
 
     job_details = ReportingJobDetails(
         job_id=raw_job.get("id", job_id),
@@ -87,7 +89,6 @@ def get_reporting_job_details(job_id: str):
     },
 )
 def download_report(job_id: str):
-    # TODO refactor method
     status_code, details = backend.fetch_reporting_job(job_id)
     if status_code != 200:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=details)
@@ -100,22 +101,8 @@ def download_report(job_id: str):
             detail=f"Job {job_id} not finished. Status: {job_data['status']}",
         )
 
-    workdir = Path(job_data["context"]["workdir"])
-
-    import tempfile
-    import zipfile
-
-    temp_zip = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
-
-    with zipfile.ZipFile(temp_zip.name, "w") as zipf:
-        for file_path in workdir.glob("*"):
-            if file_path.is_file():
-                arcname = Path(f"report_{job_id}") / file_path.relative_to(workdir)
-                zip_path = f"report_{job_id}/{file_path.name}"
-                zipf.write(file_path, arcname.as_posix())
-
     return FileResponse(
-        path=temp_zip.name,
+        path=Path(job_data["context"]["content"][0]),
         filename=f"report_{job_id}.zip",
         media_type="application/zip",
     )

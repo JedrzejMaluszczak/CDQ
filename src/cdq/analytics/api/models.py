@@ -71,4 +71,4 @@ class ListReportingJobsResponse(BaseModel):
 
 
 class ReportingJobDetails(ReportingJobSummary):
-    context: List[Dict[str, Any]] = Field(default_factory=list)  # TODO it may change
+    context: Any = Field(default_factory=list)

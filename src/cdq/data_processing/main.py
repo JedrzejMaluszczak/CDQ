@@ -67,9 +67,9 @@ class MongoDataSource(DataSource):
                     yield batch
                     batch = []
 
-        # Yield remaining documents if any
-        if batch:
-            yield batch
+            # Yield remaining documents if any
+            if batch:
+                yield batch
 
 
 class BusinessPartners(MongoDataSource):
@@ -97,7 +97,6 @@ class BusinessPartnersByCountry(MongoDataSource):
 
 class DataTransfer(ABC):
     def __init__(self, source: DataSource, schema: Schema, context):
-        # Validate parameters
         if not isinstance(source, DataSource):
             raise ValueError("source must be a DataSource instance")
         if not schema or not isinstance(schema, Schema):
@@ -133,14 +132,32 @@ class MongoParquetTransfer(DataTransfer):
             raise ValueError("name must be a non-empty string")
 
         schema_ = self.schema.as_arrow()
-        basedir = self.context.workdir / name
-        basedir.mkdir(parents=True, exist_ok=True)
+        if self.context.filesystem_type == "s3":
+            filesystem = self.context.filesystem
+            basedir_path = f"{self.context._pyarrow_path}{name}/"
+            output_file_path = f"{basedir_path}data.parquet"
 
-        output_file = basedir / "data.parquet"
+            filesystem.create_dir(basedir_path)
 
-        with pq.ParquetWriter(output_file.as_posix(), schema=schema_) as writer:
-            for batch in self.source.read(batch_size):
-                record_batch = pa.RecordBatch.from_pylist(batch, schema=schema_)
-                writer.write_batch(record_batch)
+            with pq.ParquetWriter(
+                output_file_path, filesystem=filesystem, schema=schema_
+            ) as writer:
+                for batch in self.source.read(batch_size):
+                    record_batch = pa.RecordBatch.from_pylist(batch, schema=schema_)
+                    writer.write_batch(record_batch)
 
-        return ds.dataset(basedir.as_posix())
+            return ds.dataset(basedir_path, filesystem=filesystem)
+
+        elif self.context.filesystem_type == "local":
+            basedir = self.context.workdir / name
+            basedir.mkdir(parents=True, exist_ok=True)
+            output_file = basedir / "data.parquet"
+
+            with pq.ParquetWriter(output_file.as_posix(), schema=schema_) as writer:
+                for batch in self.source.read(batch_size):
+                    record_batch = pa.RecordBatch.from_pylist(batch, schema=schema_)
+                    writer.write_batch(record_batch)
+
+            return ds.dataset(basedir.as_posix())
+        else:
+            raise ValueError(f"Unknown filesystem: {self.context.filesystem_type}")

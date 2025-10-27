@@ -26,6 +26,7 @@ dependencies = [
     "pydantic>=2.11.7",
     "pymongo",
     "python-dotenv",
+    "s3fs>=0.4.2",
     "typer>=0.17.3",
     "uvicorn>=0.35.0",
 ]

@@ -6,8 +6,9 @@ from .settings import Settings
 _handlers = {
     "local": LocalFileHandler,
     "s3": S3Handler,
-
 }
+
+
 class ReportingClient:
     def handle_standard_report(self, request: ReportRequest):
         handler = _handlers.get(Settings.filesystem)

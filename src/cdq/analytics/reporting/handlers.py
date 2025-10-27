@@ -57,19 +57,19 @@ class Handler(ABC):
                 return resp
             resp.set_finished()
             logger.info("Report generation completed successfully")
-            cls._finalize(files_paths,request, ctx)
+            cls._finalize(files_paths, request, ctx)
             return resp
 
         except Exception as e:
             return cls._handle_error(e, request, ctx, resp)
 
-
-
-
     @classmethod
     @abstractmethod
     def _finalize(
-        cls, files_paths: list[Path] | list[str],request: ReportRequest,  ctx: ResultContext,
+        cls,
+        files_paths: list[Path] | list[str],
+        request: ReportRequest,
+        ctx: ResultContext,
     ):
         """Finalize the process"""
         ctx.teardown(files_paths)
@@ -123,7 +123,6 @@ class Handler(ABC):
                 batch_size=batch_size, name="business_partners"
             )
         return dataset
-
 
     @classmethod
     def _process_batches(
@@ -195,7 +194,10 @@ class LocalFileHandler(Handler):
 
     @classmethod
     def _finalize(
-        cls, files: list[Path], request: ReportRequest, ctx: ResultContext,
+        cls,
+        files: list[Path],
+        request: ReportRequest,
+        ctx: ResultContext,
     ):
         """Archive files using ZIP format to local filesystem and teardown"""
         if not files:
@@ -210,7 +212,6 @@ class LocalFileHandler(Handler):
         logger.info(f"Report archive created: {zip_filename}")
 
         ctx.teardown([zippath.as_posix()])
-
 
     @classmethod
     def _generate_report_file(
@@ -239,7 +240,10 @@ class LocalFileHandler(Handler):
             return filepath
 
         else:
-            raise ValueError(f"Unsupported report format: {request.format}. Allowed: xlsx, csv")
+            raise ValueError(
+                f"Unsupported report format: {request.format}. Allowed: xlsx, csv"
+            )
+
 
 class S3Handler(Handler):
     """Handler that stores reports directly to S3."""
@@ -260,11 +264,9 @@ class S3Handler(Handler):
         from cdq.infra.aws import S3Settings
 
         fs = s3fs.S3FileSystem(
-            client_kwargs={
-                'endpoint_url': S3Settings.endpoint
-            },
+            client_kwargs={"endpoint_url": S3Settings.endpoint},
             key=S3Settings.access_key,
-            secret=S3Settings.secret_key
+            secret=S3Settings.secret_key,
         )
 
         bucket_name = S3Settings.bucket
@@ -273,18 +275,16 @@ class S3Handler(Handler):
         s3_uri = f"s3://{s3_path}"
 
         if request.format == "xlsx":
-            with fs.open(s3_uri, 'wb') as f:
+            with fs.open(s3_uri, "wb") as f:
                 report.data.to_excel(f, index=False)
             logger.debug(f"Generated report directly on S3: {s3_uri}")
             return s3_uri
 
         elif request.format == "csv":
-            with fs.open(s3_uri, 'wb') as f:
+            with fs.open(s3_uri, "wb") as f:
                 report.data.to_csv(f, index=False)
             logger.debug(f"Generated report directly on S3: {s3_uri}")
             return s3_uri
 
         else:
             raise ValueError(f"Unsupported report format: {request.format}")
-
-
