@@ -9,7 +9,7 @@ from cdq.analytics.api.models import JobStatus, ReportFormat, ReportId
 
 
 class TestCreateReportingJob:
-    """Test cases for POST /reportingJobs endpoint."""
+    """Test cases for POST /reporting-jobs endpoint."""
 
     @pytest.mark.parametrize(
         "report_id, expected_report_id",
@@ -58,7 +58,7 @@ class TestCreateReportingJob:
             "storage_id": "storage_one",
         }
 
-        response = client.post("/reportingJobs", json=request_data)
+        response = client.post("/reporting-jobs", json=request_data)
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.json() == {"job_id": "test_job_123"}
@@ -77,7 +77,7 @@ class TestCreateReportingJob:
             "report_id": ReportId.BUSINESS_PARTNER_REPORT.value,
         }
 
-        response = client.post("/reportingJobs", json=minimal_request)
+        response = client.post("/reporting-jobs", json=minimal_request)
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.json() == {"job_id": "test_job_456"}
@@ -123,20 +123,20 @@ class TestCreateReportingJob:
             "storage_id": storage_id,
         }
 
-        response = client.post("/reportingJobs", json=invalid_request)
+        response = client.post("/reporting-jobs", json=invalid_request)
 
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestListReportingJobs:
-    """Test cases for GET /reportingJobs endpoint."""
+    """Test cases for GET /reporting-jobs endpoint."""
 
     @patch("cdq.infra.airflow.list_jobs")
     def test_list_reporting_jobs_non_200_status(self, mock_list_jobs, client):
         """Test jobs listing when backend returns non-200 status."""
         mock_list_jobs.return_value = (500, {"error": "Internal server error"})
 
-        response = client.get("/reportingJobs")
+        response = client.get("/reporting-jobs")
 
         # Should still try to process the response
         # The app doesn't check the status_code from list_jobs
@@ -157,7 +157,7 @@ class TestListReportingJobs:
             },
         )
 
-        response = client.get("/reportingJobs")
+        response = client.get("/reporting-jobs")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -177,7 +177,7 @@ class TestListReportingJobs:
         """Test jobs listing when no jobs exist."""
         mock_list_jobs.return_value = (200, {"jobs": {}})
 
-        response = client.get("/reportingJobs")
+        response = client.get("/reporting-jobs")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -195,7 +195,7 @@ class TestListReportingJobs:
         }
         mock_list_jobs.return_value = (200, {"jobs": jobs_with_unknown})
 
-        response = client.get("/reportingJobs")
+        response = client.get("/reporting-jobs")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -208,13 +208,14 @@ class TestListReportingJobs:
 
 class TestGetReportingJobDetails:
     """Test cases for GET /reportingJob/{id} endpoint."""
+    url = "/reporting-jobs/test_job_123"
 
     @patch("cdq.infra.airflow.fetch_reporting_job")
     def test_get_job_details_invalid_response_structure(self, mock_fetch_job, client):
         """Test job details retrieval with malformed response."""
         mock_fetch_job.return_value = (200, {"invalid": "structure"})
 
-        response = client.get("/reportingJob/test_job_123")
+        response = client.get(self.url)
 
         assert response.status_code == status.HTTP_200_OK
         # Should handle missing job field gracefully
@@ -230,7 +231,7 @@ class TestGetReportingJobDetails:
             {"job": {"id": "test_job_123", "details": sample_job_response}},
         )
 
-        response = client.get("/reportingJob/test_job_123")
+        response = client.get(self.url)
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -245,7 +246,7 @@ class TestGetReportingJobDetails:
         """Test job details retrieval when job doesn't exist."""
         mock_fetch_job.return_value = (400, "Job not found")
 
-        response = client.get("/reportingJob/nonexistent_job")
+        response = client.get(self.url)
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["detail"] == "Job not found"
@@ -255,7 +256,7 @@ class TestGetReportingJobDetails:
         """Test job details retrieval with empty response."""
         mock_fetch_job.return_value = (200, None)
 
-        response = client.get("/reportingJob/test_job_123")
+        response = client.get(self.url)
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
@@ -275,7 +276,7 @@ class TestGetReportingJobDetails:
             },
         )
 
-        response = client.get("/reportingJob/test_job_123")
+        response = client.get(self.url)
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -287,6 +288,7 @@ class TestGetReportingJobDetails:
 
 class TestDownloadReport:
     """Test cases for GET /reportingJob/{job_id}/download endpoint."""
+    url ="/reporting-jobs/test_job_123/download"
 
     @patch("cdq.analytics.api.app.Settings")
     @patch("cdq.infra.airflow.fetch_reporting_job")
@@ -313,7 +315,7 @@ class TestDownloadReport:
                 },
             )
 
-            response = client.get("/reportingJob/test_job_123/download")
+            response = client.get(self.url)
 
             assert response.status_code == status.HTTP_200_OK
             assert response.headers["content-type"] == "application/zip"
@@ -348,7 +350,7 @@ class TestDownloadReport:
             },
         )
 
-        response = client.get("/reportingJob/test_job_123/download")
+        response = client.get(self.url)
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "not finished" in response.json()["detail"]
@@ -373,7 +375,7 @@ class TestDownloadReport:
             },
         )
 
-        response = client.get("/reportingJob/test_job_123/download")
+        response = client.get(self.url)
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "not finished" in response.json()["detail"]

@@ -33,7 +33,7 @@ def catch_all_exceptions(request: Request, exc: Exception):
 
 
 @app.post(
-    "/reportingJobs",
+    "/reporting-jobs",
     status_code=status.HTTP_201_CREATED,
     response_model=CreateReportingJobResponse,
 )
@@ -43,7 +43,7 @@ def create_reporting_job(request: CreateReportingJobRequest):
 
 
 @app.get(
-    "/reportingJobs",
+    "/reporting-jobs",
     response_model=ListReportingJobsResponse,
 )
 def list_reporting_jobs():
@@ -59,7 +59,7 @@ def list_reporting_jobs():
 
 
 @app.get(
-    "/reportingJob/{job_id}",
+    "/reporting-jobs/{job_id}",
     response_model=ReportingJobDetails,
 )
 def get_reporting_job_details(job_id: str):
@@ -84,7 +84,7 @@ def get_reporting_job_details(job_id: str):
 
 
 @app.get(
-    "/reportingJob/{job_id}/download",
+    "/reporting-jobs/{job_id}/download",
     response_class=FileResponse,
     responses={
         200: {
