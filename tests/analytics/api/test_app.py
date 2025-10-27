@@ -1,12 +1,13 @@
-import pytest
-from unittest.mock import patch
-from fastapi import status
 import tempfile
 from pathlib import Path
-from cdq.analytics.api.models import ReportId, ReportFormat, JobStatus
+from unittest.mock import patch
+
+import pytest
+from fastapi import status
+
+from cdq.analytics.api.models import JobStatus, ReportFormat, ReportId
 
 
-# TODO test error handling
 class TestCreateReportingJob:
     """Test cases for POST /reportingJobs endpoint."""
 
@@ -131,6 +132,17 @@ class TestListReportingJobs:
     """Test cases for GET /reportingJobs endpoint."""
 
     @patch("cdq.infra.airflow.list_jobs")
+    def test_list_reporting_jobs_non_200_status(self, mock_list_jobs, client):
+        """Test jobs listing when backend returns non-200 status."""
+        mock_list_jobs.return_value = (500, {"error": "Internal server error"})
+
+        response = client.get("/reportingJobs")
+
+        # Should still try to process the response
+        # The app doesn't check the status_code from list_jobs
+        assert response.status_code == status.HTTP_200_OK
+
+    @patch("cdq.infra.airflow.list_jobs")
     def test_list_reporting_jobs_success(self, mock_list_jobs, client):
         """Test successful jobs listing."""
 
@@ -198,6 +210,19 @@ class TestGetReportingJobDetails:
     """Test cases for GET /reportingJob/{id} endpoint."""
 
     @patch("cdq.infra.airflow.fetch_reporting_job")
+    def test_get_job_details_invalid_response_structure(self, mock_fetch_job, client):
+        """Test job details retrieval with malformed response."""
+        mock_fetch_job.return_value = (200, {"invalid": "structure"})
+
+        response = client.get("/reportingJob/test_job_123")
+
+        assert response.status_code == status.HTTP_200_OK
+        # Should handle missing job field gracefully
+        data = response.json()
+        assert data["job_id"] == "test_job_123"
+        assert data["status"] == "UNKNOWN"
+
+    @patch("cdq.infra.airflow.fetch_reporting_job")
     def test_get_job_details_success(self, mock_fetch_job, client, sample_job_response):
         """Test successful job details retrieval."""
         mock_fetch_job.return_value = (
@@ -263,13 +288,17 @@ class TestGetReportingJobDetails:
 class TestDownloadReport:
     """Test cases for GET /reportingJob/{job_id}/download endpoint."""
 
+    @patch("cdq.analytics.api.app.Settings")
     @patch("cdq.infra.airflow.fetch_reporting_job")
-    def test_download_report_success(self, mock_fetch_job, client, sample_job_response):
+    def test_download_report_success(
+        self, mock_fetch_job, mock_settings, client, sample_job_response
+    ):
         """Test successful report download."""
-        # temporary files for testing
+        mock_settings.filesystem = "local"
+
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
-            test_file = temp_path / "report.xlsx"
+            test_file = temp_path / "report.zip"
             test_file.write_text("test content")
 
             mock_fetch_job.return_value = (
@@ -278,7 +307,7 @@ class TestDownloadReport:
                     "job": {
                         "details": {
                             "status": JobStatus.FINISHED.value,
-                            "context": {"workdir": str(temp_path)},
+                            "context": {"content": [str(test_file)]},
                         }
                     }
                 },
@@ -299,16 +328,21 @@ class TestDownloadReport:
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
+    @patch("cdq.analytics.api.app.Settings")
     @patch("cdq.infra.airflow.fetch_reporting_job")
-    def test_download_report_job_not_finished(self, mock_fetch_job, client):
+    def test_download_report_job_not_finished(
+        self, mock_fetch_job, mock_settings, client
+    ):
         """Test download when job is not finished."""
+        mock_settings.filesystem = "local"
+
         mock_fetch_job.return_value = (
             200,
             {
                 "job": {
                     "details": {
                         "status": JobStatus.RUNNING.value,
-                        "context": {"workdir": "/tmp/test"},
+                        "context": {"content": ["/tmp/test.zip"]},
                     }
                 }
             },
@@ -319,16 +353,21 @@ class TestDownloadReport:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "not finished" in response.json()["detail"]
 
+    @patch("cdq.analytics.api.app.Settings")
     @patch("cdq.infra.airflow.fetch_reporting_job")
-    def test_download_report_job_error_status(self, mock_fetch_job, client):
+    def test_download_report_job_error_status(
+        self, mock_fetch_job, mock_settings, client
+    ):
         """Test download when job has error status."""
+        mock_settings.filesystem = "local"
+
         mock_fetch_job.return_value = (
             200,
             {
                 "job": {
                     "details": {
                         "status": JobStatus.ERROR.value,
-                        "context": {"workdir": "/tmp/test"},
+                        "context": {"content": ["/tmp/test.zip"]},
                     }
                 }
             },

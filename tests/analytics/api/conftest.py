@@ -1,7 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
 
-
 from cdq.analytics.api.app import app
 
 
