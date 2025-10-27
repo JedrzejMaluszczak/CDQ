@@ -70,6 +70,7 @@ class MongoDataSource(DataSource):
             # Yield remaining documents if any
             if batch:
                 yield batch
+                batch = None
 
 
 class BusinessPartners(MongoDataSource):

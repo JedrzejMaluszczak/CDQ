@@ -5,19 +5,28 @@ from .base import get_config
 
 config = get_config()
 
+_MISSING = object()
+
 
 class Property(abc.ABC):
     key: str
+    default: Any = None
+    astype: Optional[Type] = None
+    raises: bool = True
 
     def __init__(
         self,
-        raises: bool = True,
-        astype: Optional[Type] = None,
-        default: Optional[Any] = None,
+        *,
+        raises: Any = _MISSING,
+        astype: Any = _MISSING,
+        default: Any = _MISSING,
     ):
-        self.default = default
-        self.astype = astype
-        self.raises = raises
+        if raises is not _MISSING:
+            self.raises = raises
+        if astype is not _MISSING:
+            self.astype = astype
+        if default is not _MISSING:
+            self.default = default
 
     def __get__(self, instance, owner=None):
         return config.get(
@@ -52,12 +61,13 @@ class S3UseSSL(Property):
     key = "s3.use_ssl"
     astype = bool
 
+
 class ReportingFilesystemType(Property):
     key = "reporting.filesystem"
     default = "local"  # "local" or "s3"
 
+
 class ReportingBatchSize(Property):
     key = "reporting.batch_size"
-
-    def __init__(self):
-        super().__init__(astype=int, default=100)
+    astype = int
+    default = 100

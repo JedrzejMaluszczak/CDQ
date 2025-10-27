@@ -1,6 +1,7 @@
-from botocore.config import Config
-import boto3
 import logging
+
+import boto3
+from botocore.config import Config
 
 logger = logging.getLogger(__name__)
 
@@ -30,5 +31,3 @@ class S3ClientFactory:
         else:
             logger.info("Using AWS S3")
             return boto3.client("s3")
-
-

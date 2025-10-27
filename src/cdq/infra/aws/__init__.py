@@ -9,4 +9,3 @@ def get_s3_client():
         secret_key=S3Settings.secret_key,
         use_ssl=S3Settings.use_ssl,
     )
-

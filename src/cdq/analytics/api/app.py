@@ -2,10 +2,12 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import FileResponse
+from starlette.responses import JSONResponse
 
 import cdq.infra.airflow as backend
+from cdq.analytics.api.logging_setup import setup_logging
 from cdq.analytics.api.models import (
     CreateReportingJobRequest,
     CreateReportingJobResponse,
@@ -14,13 +16,20 @@ from cdq.analytics.api.models import (
     ReportingJobSummary,
 )
 from cdq.analytics.reporting.settings import Settings
-from cdq.common.logging_setup import setup_logging
 
 setup_logging()
 app = FastAPI()
-log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
-log.info("API starting up")
+logger.info("API starting up")
+
+
+@app.exception_handler(Exception)
+def catch_all_exceptions(request: Request, exc: Exception):
+    if isinstance(exc, HTTPException):
+        raise exc
+    logger.error("Unhandled error", exc_info=True)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
 @app.post(
@@ -95,7 +104,10 @@ def download_report(job_id: str):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=details)
 
     if Settings.filesystem != "local":
-        raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Only local filesystem is supported",)
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="Only local filesystem is supported",
+        )
     job_data = details["job"]["details"]
 
     if job_data["status"] != "FINISHED":

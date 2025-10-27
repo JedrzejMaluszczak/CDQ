@@ -5,8 +5,8 @@ from rich.console import Console
 from rich.table import Table
 
 import cdq.infra.airflow as backend
+from cdq.analytics.resources.reports import reports
 
-logger = logging.getLogger(__name__)
 console = Console()
 
 analytics_app = typer.Typer(name="analytics")
@@ -25,9 +25,15 @@ def report_generate(
     Generate a report with the specified parameters.
 
     Example:
-        cdq-python analytics report-generate DUMP_REPORT --format xlsx --title="My Report" --storage storage_one
+        cdq-python analytics report-generate business_partner_report --format xlsx --title="My Report" --storage storage_one
     """
     try:
+        if report_id not in reports:
+            console.print(f"[red]Error: Report '{report_id}' not found[/red]")
+            console.print(
+                f"[yellow]Available reports: {', '.join(reports.keys())}[/yellow]"
+            )
+            raise typer.Exit(code=1)
 
         if format not in ["xlsx", "csv"]:
             console.print(
@@ -44,12 +50,12 @@ def report_generate(
                 "format": format,
             }
         )
+        get_job_details(job_id)
+    except typer.Exit:
+        pass
     except Exception as e:
-        logger.exception("Failed to generate report")
         console.print(f"[red]Error generating report: {str(e)}[/red]")
         raise typer.Exit(code=1)
-
-    get_job_details(job_id)
 
 
 @analytics_app.command("job-details")
@@ -82,7 +88,6 @@ def get_job_details(
             console.print(f"[dim]Context: {context}[/dim]")
 
     except Exception as e:
-        logger.exception("Failed to fetch job")
         console.print(f"[red]Error fetching job: {str(e)}[/red]")
         raise typer.Exit(code=1)
 
@@ -94,8 +99,6 @@ def list_reports():
     cdq-python analytics list-reports
     """
     try:
-        from cdq.analytics.resources.reports import reports
-
         table = Table(title="Available Reports")
         table.add_column("Report ID", style="cyan")
         table.add_column("Source", style="magenta")
@@ -111,6 +114,5 @@ def list_reports():
         console.print(table)
 
     except Exception as e:
-        logger.exception("Failed to list reports")
         console.print(f"[red]Error: {str(e)}[/red]")
         raise typer.Exit(code=1)

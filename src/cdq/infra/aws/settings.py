@@ -1,10 +1,12 @@
 from cdq.configuration.properties import (
-    S3Endpoint,
     S3AccessKey,
+    S3Bucket,
+    S3Endpoint,
     S3SecretKey,
     S3UseSSL,
-    S3Bucket,
 )
+
+
 class S3Settings:
     endpoint = S3Endpoint()
     access_key = S3AccessKey()
