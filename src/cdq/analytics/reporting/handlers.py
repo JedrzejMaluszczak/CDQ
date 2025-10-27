@@ -4,7 +4,6 @@ import zipfile
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from cdq.infra.aws import get_s3_client, S3BucketManager, S3FileUploader, get_s3_bucket
 
 from cdq.data_processing import MongoParquetTransfer
 
@@ -21,7 +20,6 @@ logger = logging.getLogger(__name__)
 class Handler(ABC):
 
     @classmethod
-    @abstractmethod
     def handle(cls, request):
         """
         Process a report request.
@@ -34,6 +32,47 @@ class Handler(ABC):
         5. Archive the results to ZIP
         6. Handle errors and cleanup
         """
+        ctx = None
+        resp = None
+
+        try:
+            # Initialize components
+            schema, source = cls._setup_data_source(request)
+            ctx = ResultContext(basedir=request.context_path)
+            resp = HandledResponse(status="UNKNOWN", context=ctx)
+
+            logger.info(f"Starting report generation for job: {request.job_id}")
+            resp.set_running()
+
+            # Transfer and process data
+            batch_size = Settings.batch_size
+            dataset = cls._transfer_data(source, schema, ctx, batch_size=batch_size)
+            files_paths = cls._process_batches(
+                request, dataset, schema, ctx, batch_size=batch_size
+            )
+
+            if not files_paths:
+                logger.warning("No report files were generated")
+                resp.set_error()
+                return resp
+            resp.set_finished()
+            logger.info("Report generation completed successfully")
+            cls._finalize(files_paths,request, ctx)
+            return resp
+
+        except Exception as e:
+            return cls._handle_error(e, request, ctx, resp)
+
+
+
+
+    @classmethod
+    @abstractmethod
+    def _finalize(
+        cls, files_paths: list[Path] | list[str],request: ReportRequest,  ctx: ResultContext,
+    ):
+        """Finalize the process"""
+        ctx.teardown(files_paths)
 
     @classmethod
     @abstractmethod
@@ -142,89 +181,23 @@ class Handler(ABC):
 
         return resp
 
-    @classmethod
-    @abstractmethod
-    def _archive_files(
-        cls,
-        files: list[Path],
-        request: ReportRequest,
-        ctx: ResultContext,
-    ) -> Path:
-        """
-        Archive the generated files.
-        Abstract method - each handler implements its own archiving strategy.
-
-        Args:
-            files: List of file paths to archive
-            request: The report request
-            ctx: Result context
-
-        Returns:
-            Path to the archive file
-        """
-        pass
-
 
 class LocalFileHandler(Handler):
-    @classmethod
-    def handle(cls, request):
-        """
-        Process a report request.
-
-        Workflow:
-        1. Initialize schema and data source
-        2. Set up context and response
-        3. Transfer data from MongoDB to Parquet
-        4. Process data in batches and generate reports
-        5. Archive the results to ZIP
-        6. Handle errors and cleanup
-        """
-        ctx = None
-        resp = None
-
-        try:
-            # Initialize components
-            schema, source = cls._setup_data_source(request)
-            ctx = ResultContext(basedir=request.context_path)
-            resp = HandledResponse(status="UNKNOWN", context=ctx)
-
-            logger.info(f"Starting report generation for job: {request.job_id}")
-            resp.set_running()
-
-            # Transfer and process data
-            batch_size = Settings.batch_size
-            dataset = cls._transfer_data(source, schema, ctx, batch_size=batch_size)
-            files = cls._process_batches(
-                request, dataset, schema, ctx, batch_size=batch_size
-            )
-
-            if not files:
-                logger.warning("No report files were generated")
-                resp.set_error()
-                return resp
-
-            cls._archive_files(files, request, ctx)
-
-            resp.set_finished()
-            logger.info("Report generation completed successfully")
-            return resp
-
-        except Exception as e:
-            return cls._handle_error(e, request, ctx, resp)
 
     @classmethod
     def _zipfiles(cls, files, target, remove=True):
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zipf:
             for file in files:
-                zipf.write(file)
-        for file in files:
-            os.remove(file)
+                zipf.write(file, arcname=file.name)
+        if remove:
+            for file in files:
+                os.remove(file)
 
     @classmethod
-    def _archive_files(
-        cls, files: list[Path], request: ReportRequest, ctx: ResultContext
-    ) -> Path:
-        """Archive files using ZIP format to local filesystem."""
+    def _finalize(
+        cls, files: list[Path], request: ReportRequest, ctx: ResultContext,
+    ):
+        """Archive files using ZIP format to local filesystem and teardown"""
         if not files:
             logger.warning("No files to archive")
             return None
@@ -236,7 +209,7 @@ class LocalFileHandler(Handler):
         cls._zipfiles(files, target=zippath.as_posix(), remove=True)
         logger.info(f"Report archive created: {zip_filename}")
 
-        return zippath
+        ctx.teardown([zippath.as_posix()])
 
 
     @classmethod
@@ -278,7 +251,7 @@ class S3Handler(Handler):
         request: ReportRequest,
         index: int,
         ctx: ResultContext,
-    ) -> Path:
+    ) -> str:
         """
         Generate a report file in the requested format.
         Returns the path to the generated file.
@@ -315,46 +288,3 @@ class S3Handler(Handler):
             raise ValueError(f"Unsupported report format: {request.format}")
 
 
-    @classmethod
-    def handle(cls, request):
-        """
-        Process a report request.
-
-        Workflow:
-        1. Initialize schema and data source
-        2. Set up context and response
-        3. Transfer data from MongoDB to Parquet
-        4. Process data in batches and generate reports
-        5. Archive the results to ZIP
-        6. Handle errors and cleanup
-        """
-        ctx = None
-        resp = None
-
-        try:
-            # Initialize components
-            schema, source = cls._setup_data_source(request)
-            ctx = ResultContext(basedir=request.context_path)
-            resp = HandledResponse(status="UNKNOWN", context=ctx)
-
-            logger.info(f"Starting report generation for job: {request.job_id}")
-            resp.set_running()
-
-            # Transfer and process data
-            batch_size = Settings.batch_size
-            dataset = cls._transfer_data(source, schema, ctx, batch_size=batch_size)
-            files = cls._process_batches(
-                request, dataset, schema, ctx, batch_size=batch_size
-            )
-
-            if not files:
-                logger.warning("No report files were generated")
-                resp.set_error()
-                return resp
-
-            resp.set_finished()
-            logger.info("Report generation completed successfully")
-            return resp
-
-        except Exception as e:
-            return cls._handle_error(e, request, ctx, resp)
