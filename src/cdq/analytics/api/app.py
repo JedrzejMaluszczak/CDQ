@@ -73,7 +73,6 @@ def get_reporting_job_details(job_id: str):
     return job_details
 
 
-# TODO only ZIP?
 @app.get(
     "/reportingJob/{job_id}/download",
     response_class=FileResponse,
@@ -87,6 +86,7 @@ def get_reporting_job_details(job_id: str):
         400: {"description": "Job not finished / bad request"},
         404: {"description": "Job not found"},
     },
+    description="NOTE! Works only for 'local' filesystem",
 )
 def download_report(job_id: str):
     status_code, details = backend.fetch_reporting_job(job_id)

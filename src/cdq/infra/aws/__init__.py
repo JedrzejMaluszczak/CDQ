@@ -1,4 +1,4 @@
-from .s3 import S3ClientFactory, S3BucketManager, S3FileUploader
+from .s3 import S3ClientFactory
 from .settings import S3Settings
 
 
@@ -10,6 +10,3 @@ def get_s3_client():
         use_ssl=S3Settings.use_ssl,
     )
 
-
-def get_s3_bucket():
-    return S3Settings.bucket

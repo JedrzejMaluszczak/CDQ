@@ -4,7 +4,6 @@ import zipfile
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-
 from cdq.data_processing import MongoParquetTransfer
 
 from .request import ReportRequest
@@ -12,9 +11,6 @@ from .response import HandledResponse, ResultContext
 from .settings import Settings
 
 logger = logging.getLogger(__name__)
-
-
-# TODO: Handle error, ZIP files
 
 
 class Handler(ABC):
@@ -261,6 +257,7 @@ class S3Handler(Handler):
         Returns the path to the generated file.
         """
         import s3fs
+
         from cdq.infra.aws import S3Settings
 
         fs = s3fs.S3FileSystem(

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional, Literal
+from typing import Literal, Optional
 from uuid import uuid4
 
 from cdq.analytics.resources import ResourceInfo, ResourceLookup
